@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Traffic Racer</title>
+<meta name="claude:search" content="A simple car game where you steer a car across three lanes and dodge oncoming traffic. Tap the left or right side of the screen, or use arrow keys. Score rises with distance and speed increases. Collect gold coins along the way. Traffic is Suzuki Alto and Toyota Corolla style cars and you drive a big V8 SUV. Similar to classic endless road dodge games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#1b1f24;--fg:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,sans-serif;overflow:hidden;touch-action:none;user-select:none}
+body{display:flex;align-items:center;justify-content:center}
+canvas{max-width:100%;max-height:100%;aspect-ratio:3/5;background:#333;border-radius:8px}
+</style>
+</head>
+<body>
+<canvas id="c" width="360" height="600"></canvas>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d');
+const W=360,H=600,LW=W/3,CW=44,CH=76;
+let best=0;try{best=+localStorage.getItem('best')||0}catch(e){}
+let lane,px,enemies,coins,cc,speed,score,over,off,t;
+const cols=['#f5f5f5','#c0c5ca','#d32f2f','#1976d2','#8d6e63'];
+function reset(){lane=1;px=lane*LW+LW/2;enemies=[];coins=[];cc=0;speed=4;score=0;over=false;off=0;t=0}
+reset();
+function move(d){if(over)return;lane=Math.max(0,Math.min(2,lane+d))}
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft')move(-1);if(e.key==='ArrowRight')move(1);if(over&&(e.key===' '||e.key==='Enter'))reset()});
+c.addEventListener('pointerdown',e=>{if(over){reset();return}const r=c.getBoundingClientRect();move(e.clientX-r.left<r.width/2?-1:1)});
+function car(cx,cy,col,k){k=k||'alto';const w=k==='v8'?52:k==='corolla'?46:44,h=k==='v8'?92:k==='corolla'?88:76,l=cx-w/2,u=cy-h/2,G='#8ecae6',R='#6aa9c7';
+ x.fillStyle='#111';[10,h-28].forEach(a=>{x.fillRect(l-3,u+a,6,18);x.fillRect(l+w-3,u+a,6,18)});
+ x.fillStyle=col;x.beginPath();x.roundRect(l,u,w,h,k==='v8'?7:12);x.fill();
+ x.fillStyle=G;x.beginPath();
+ if(k==='alto'){x.moveTo(l+6,u+26);x.lineTo(l+w-6,u+26);x.lineTo(l+w-9,u+14);x.lineTo(l+9,u+14);x.fill();x.fillStyle='rgba(0,0,0,.12)';x.fillRect(l+6,u+26,w-12,20);x.fillStyle=R;x.fillRect(l+8,u+48,w-16,9)}
+ else if(k==='corolla'){x.moveTo(l+6,u+38);x.lineTo(l+w-6,u+38);x.lineTo(l+w-9,u+28);x.lineTo(l+9,u+28);x.fill();x.fillStyle='rgba(0,0,0,.12)';x.fillRect(l+6,u+38,w-12,18);x.fillStyle=R;x.beginPath();x.moveTo(l+7,u+56);x.lineTo(l+w-7,u+56);x.lineTo(l+w-10,u+66);x.lineTo(l+10,u+66);x.fill();x.fillStyle='rgba(0,0,0,.1)';x.fillRect(l+8,u+72,w-16,2)}
+ else{x.fillRect(l+5,u+24,w-10,12);x.fillStyle='rgba(255,255,255,.12)';x.fillRect(l+5,u+36,w-10,34);x.fillStyle='#999';x.fillRect(l+7,u+40,2,26);x.fillRect(l+w-9,u+40,2,26);x.fillRect(l+9,u+44,w-18,2);x.fillRect(l+9,u+56,w-18,2);x.fillStyle=R;x.fillRect(l+5,u+72,w-10,8);x.fillStyle='#ccc';x.fillRect(l+12,u+3,w-24,4)}
+ x.fillStyle='#fff59d';x.fillRect(l+3,u+2,8,5);x.fillRect(l+w-11,u+2,8,5);x.fillStyle='#ff1744';x.fillRect(l+3,u+h-5,8,3);x.fillRect(l+w-11,u+h-5,8,3)}
+function loop(){
+ if(!over){
+  t++;px+=((lane*LW+LW/2)-px)*0.25;speed=4+score/400;off=(off+speed)%40;score+=speed/10;
+  if(t%Math.max(25,70-Math.floor(score/50))===0){const l=Math.floor(Math.random()*3);if(!enemies.some(e=>e.y<120&&e.l===l))enemies.push({l,y:-CH,col:cols[Math.floor(Math.random()*cols.length)],v:speed*0.4+Math.random(),k:Math.random()<0.5?'corolla':'alto'})}
+  enemies.forEach(e=>e.y+=speed*0.6+e.v);
+  if(t%80===0){const l=Math.floor(Math.random()*3);if(!enemies.some(e=>e.y<150&&e.l===l))coins.push({l,y:-20})}
+  coins.forEach(k=>k.y+=speed);
+  coins=coins.filter(k=>{if(Math.abs(k.l*LW+LW/2-px)<30&&Math.abs(k.y-(H-90))<45){cc++;score+=10;return false}return k.y<H+20});
+  enemies=enemies.filter(e=>e.y<H+CH);
+  const py=H-90;
+  for(const e of enemies){const ex=e.l*LW+LW/2;if(Math.abs(ex-px)<CW+2&&Math.abs(e.y-py)<CH+2){over=true;const s=Math.floor(score);if(s>best){best=s;try{localStorage.setItem('best',best)}catch(e){}}}}
+ }
+ x.fillStyle='#333';x.fillRect(0,0,W,H);
+ x.fillStyle='#2e7d32';x.fillRect(0,0,6,H);x.fillRect(W-6,0,6,H);
+ x.fillStyle='#fff';
+ for(let i=1;i<3;i++)for(let y=-40+off;y<H;y+=40)x.fillRect(i*LW-2,y,4,22);
+ coins.forEach(k=>{const kx=k.l*LW+LW/2;x.fillStyle='#f1c40f';x.beginPath();x.arc(kx,k.y,13,0,7);x.fill();x.strokeStyle='#b7950b';x.lineWidth=3;x.stroke();x.fillStyle='#b7950b';x.font='bold 16px system-ui';x.textAlign='center';x.fillText('$',kx,k.y+6)});
+ enemies.forEach(e=>car(e.l*LW+LW/2,e.y,e.col,e.k));
+ car(px,H-90,'#1c1c1c','v8');
+ x.fillStyle='#fff';x.font='bold 20px system-ui';x.textAlign='left';
+ x.fillText('Score: '+Math.floor(score),14,32);x.textAlign='right';x.fillText('Best: '+best,W-14,32);x.fillStyle='#f1c40f';x.fillText('Coins: '+cc,W-14,58);x.fillStyle='#fff';
+ if(over){x.fillStyle='#000a';x.fillRect(0,0,W,H);x.fillStyle='#fff';x.textAlign='center';x.font='bold 36px system-ui';x.fillText('Game Over',W/2,H/2-20);x.font='20px system-ui';x.fillText('Score: '+Math.floor(score),W/2,H/2+16);x.fillText('Tap karo dobara khelne ke liye',W/2,H/2+52)}
+ requestAnimationFrame(loop)
+}
+loop();
+</script>
+</body>
+</html>
